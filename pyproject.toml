@@ -44,7 +44,7 @@ reportPrivateUsage = "error"
 [tool.uv.sources]
 # Pinned to the matching mx_eye event-protocol implementation. The driver and
 # tracker must be updated together because there is no compatibility layer.
-py-mx-eye = { git = "https://github.com/PJendritza/mx_eye.git", subdirectory = "packages/py-mx-eye", rev = "6c6abfda74d9cca16c4a9b411ff08042d40e1f48" }
+py-mx-eye = { git = "https://github.com/PJendritza/mx_eye.git", subdirectory = "packages/py-mx-eye", rev = "536dc60aac18d369dac4b7e9e97227c5a1e69f72" }
 
 
 [project.scripts]

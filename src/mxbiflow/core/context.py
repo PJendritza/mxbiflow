@@ -1,6 +1,10 @@
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Literal
 from uuid import uuid4
+
+from pydantic import JsonValue
 
 from mxbiflow.driver import MXBI
 from mxbiflow.driver.eyetracker.eyetracker import EyeSample
@@ -8,6 +12,10 @@ from mxbiflow.driver.eyetracker.eyetracker import EyeSample
 from ..infra.timer import FrameTimer
 from ..models.session import Session
 from .path import get_data_dir_path
+
+type GazeEventKind = Literal[
+    "window_entered", "window_exited", "gaze_lost", "gaze_recovered", "fixation_dwell_reset"
+]
 
 
 class MXBIFlow:
@@ -22,6 +30,7 @@ class MXBIFlow:
         self._eye_animal = None
         self._eye_rfid = None
         self._pending_stimuli = []
+        self._presentation_callbacks: list[Callable[[int, int], None]] = []
 
     def _event_sender(self):
         from ..driver.eyetracker import MxEyeEyetracker
@@ -108,9 +117,28 @@ class MXBIFlow:
 
     def eye_display_presented(self) -> None:
         timestamp = time.time_ns()
+        monotonic_ns = time.monotonic_ns()
         pending, self._pending_stimuli = self._pending_stimuli, []
+        callbacks, self._presentation_callbacks = self._presentation_callbacks, []
         for kind, stimulus_id, details in pending:
             self._send_eye_event(kind, timestamp, stimulus_id=stimulus_id, **details)
+        for callback in callbacks:
+            callback(timestamp, monotonic_ns)
+
+    def after_next_display_flip(self, callback: Callable[[int, int], None]) -> None:
+        """Call once after the next display flip with its wall and monotonic times in ns."""
+        self._presentation_callbacks.append(callback)
+
+    def gaze_event(
+        self,
+        kind: GazeEventKind,
+        timestamp_ns: int,
+        *,
+        position: tuple[int, int] | None = None,
+        metadata: dict[str, JsonValue] | None = None,
+    ) -> None:
+        """Queue a task-observed gaze transition with the active trial and visit."""
+        self._send_eye_event(kind, timestamp_ns, position=position, metadata=metadata)
 
     def close_eye_events(self) -> None:
         if self._eye_events is not None:

@@ -44,6 +44,25 @@ class EyeEventMetadataTests(unittest.TestCase):
                                      metadata={"stage_level": 9})
         self.assertEqual(self.sent().metadata, {"stage_level": 9})
 
+    def test_presentation_callback_uses_the_stimulus_timestamp_and_runs_once(self) -> None:
+        callback = Mock()
+        self.context.stimulus_event("stimulus_shown", "target")
+        self.context.after_next_display_flip(callback)
+        with patch("mxbiflow.core.context.time.monotonic_ns", return_value=123):
+            self.context.eye_display_presented()
+        callback.assert_called_once_with(self.sent().timestamp_ns, 123)
+        self.context.eye_display_presented()
+        self.assertEqual(callback.call_count, 1)
+
+    def test_gaze_transition_keeps_trial_and_observation_time(self) -> None:
+        self.context.gaze_event("window_entered", 456, position=(120, 45),
+                                metadata={"window": "left", "phase": "stimulus"})
+        event = self.sent()
+        self.assertEqual((event.kind, event.timestamp_ns, event.trial_id),
+                         ("window_entered", 456, 7))
+        self.assertEqual(event.position, (120, 45))
+        self.assertEqual(event.metadata, {"window": "left", "phase": "stimulus", "stage_level": 3})
+
     def test_unknown_stage_or_no_animal_sends_no_level(self) -> None:
         type(self.animal).current_stage = PropertyMock(side_effect=ValueError("Unknown stage"))
         self.context._send_eye_event("animal_left")
